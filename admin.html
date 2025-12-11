@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8" />
+<title>Turnuva Yönetici & İzleyici</title>
+<style>
+    body { font-family: Arial; background:#f5f5f5; padding:20px; }
+    #container { max-width:750px; margin:auto; background:white; padding:20px; border-radius:10px; }
+    table { width:100%; border-collapse:collapse; margin-top:10px; }
+    th, td { border:1px solid #ccc; padding:8px; text-align:center; }
+    th { background:#eee; }
+    input { padding:7px; margin:5px; }
+    button {
+        padding:10px 15px; background:#007bff; color:white;
+        border:none; border-radius:5px; cursor:pointer;
+    }
+    button:hover { background:#005fcc; }
+</style>
+</head>
+<body>
+
+<!-- Giriş türü seçimi -->
+<div id="entrySelect" style="max-width:350px; margin:auto; background:white; padding:20px; border-radius:10px;">
+    <h2>Giriş Türünü Seç</h2>
+    <button onclick="openAdminLogin()">🛠 Yönetici Girişi</button>
+    <br><br>
+    <button onclick="openViewer()">👁 İzleyici Girişi</button>
+</div>
+
+<!-- Yönetici şifre ekranı -->
+<div id="loginBox" style="display:none; max-width:350px; margin:auto; background:white; padding:20px; border-radius:10px;">
+    <h2>Yönetici Girişi</h2>
+    <input type="password" id="pass" placeholder="Şifre">
+    <button onclick="login()">Giriş Yap</button>
+</div>
+
+<!-- Yönetici paneli -->
+<div id="container" style="display:none;">
+
+    <h1>⚽ Turnuva Yönetimi</h1>
+
+    <button onclick="openViewer()">👁 İzleyici Sayfasını Aç</button>
+
+    <h2>Maç Ekle</h2>
+    <input id="teamA" placeholder="Takım A">
+    <input id="scoreA" type="number" placeholder="Gol A">
+    <input id="teamB" placeholder="Takım B">
+    <input id="scoreB" type="number" placeholder="Gol B">
+    <button onclick="addMatch()">Ekle</button>
+
+    <h2>Maçlar</h2>
+    <table id="matchesTable">
+        <tr>
+            <th>Takım A</th><th>Gol</th><th>Takım B</th><th>Gol</th><th>Sil</th>
+        </tr>
+    </table>
+
+    <h2>Puan Tablosu</h2>
+    <table id="standingsTable">
+        <tr>
+            <th>Takım</th><th>O</th><th>G</th><th>M</th>
+            <th>AG</th><th>YG</th><th>AV</th><th>Puan</th>
+        </tr>
+    </table>
+
+</div>
+
+<!-- İzleyici paneli -->
+<div id="watchPage" style="display:none; max-width:750px; margin:auto; background:white; padding:20px; border-radius:10px;">
+    <h1>🔍 Turnuva Skorları</h1>
+
+    <h2>Maçlar</h2>
+    <table id="matchesTableWatch">
+        <tr>
+            <th>Takım A</th><th>Gol</th><th>Takım B</th><th>Gol</th>
+        </tr>
+    </table>
+
+    <h2>Puan Tablosu</h2>
+    <table id="standingsTableWatch">
+        <tr>
+            <th>Takım</th><th>O</th><th>G</th><th>M</th>
+            <th>AG</th><th>YG</th><th>AV</th><th>Puan</th>
+        </tr>
+    </table>
+</div>
+
+<script>
+let matches = JSON.parse(localStorage.getItem("matches") || "[]");
+
+function save() {
+    localStorage.setItem("matches", JSON.stringify(matches));
+    updateTables();
+}
+
+/* ------------ GİRİŞ SİSTEMİ ------------ */
+
+function openAdminLogin() {
+    entrySelect.style.display = "none";
+    loginBox.style.display = "block";
+}
+
+function openViewer() {
+    entrySelect.style.display = "none";
+    loginBox.style.display = "none";
+    container.style.display = "none";
+    watchPage.style.display = "block";
+    updateTables();
+}
+
+function login() {
+    if (pass.value === "1234") {
+        loginBox.style.display = "none";
+        container.style.display = "block";
+    } else {
+        alert("Hatalı şifre!");
+    }
+}
+
+/* ------------ MAÇ EKLEME ------------ */
+
+function addMatch() {
+    let A = teamA.value.trim();
+    let B = teamB.value.trim();
+    let SA = parseInt(scoreA.value);
+    let SB = parseInt(scoreB.value);
+
+    if (!A || !B || isNaN(SA) || isNaN(SB)) {
+        alert("Lütfen tüm alanları doldur.");
+        return;
+    }
+
+    // berabere ise penaltı kazananı sor
+    if (SA === SB) {
+        let winner = prompt(A + " - " + B + " penaltı kazananı kim?");
+        if (!winner || (winner !== A && winner !== B)) {
+            alert("Kazanan takım ismi yanlış!");
+            return;
+        }
+        matches.push({A, SA, B, SB, winner});
+    } else {
+        matches.push({A, SA, B, SB, winner: (SA > SB ? A : B)});
+    }
+
+    save();
+}
+
+function deleteMatch(i) {
+    matches.splice(i, 1);
+    save();
+}
+
+/* ------------ TABLO GÜNCELLEME ------------ */
+
+function updateTables() {
+
+    // Yönetici + İzleyici maç tabloları
+    let mHtml = `
+        <tr><th>Takım A</th><th>Gol</th><th>Takım B</th><th>Gol</th><th>Sil</th></tr>
+    `;
+    let mHtmlW = `
+        <tr><th>Takım A</th><th>Gol</th><th>Takım B</th><th>Gol</th></tr>
+    `;
+
+    matches.forEach((m, i) => {
+        mHtml += `
+        <tr>
+            <td>${m.A}</td><td>${m.SA}</td>
+            <td>${m.B}</td><td>${m.SB}</td>
+            <td><button onclick="deleteMatch(${i})">Sil</button></td>
+        </tr>`;
+        mHtmlW += `
+        <tr>
+            <td>${m.A}</td><td>${m.SA}</td>
+            <td>${m.B}</td><td>${m.SB}</td>
+        </tr>`;
+    });
+
+    matchesTable.innerHTML = mHtml;
+    matchesTableWatch.innerHTML = mHtmlW;
+
+    // puan hesaplama
+    let teams = {};
+
+    matches.forEach(m => {
+        if (!teams[m.A]) teams[m.A] = {O:0,G:0,M:0,AG:0,YG:0,P:0};
+        if (!teams[m.B]) teams[m.B] = {O:0,G:0,M:0,AG:0,YG:0,P:0};
+
+        teams[m.A].O++; teams[m.B].O++;
+        teams[m.A].AG += m.SA; teams[m.A].YG += m.SB;
+        teams[m.B].AG += m.SB; teams[m.B].YG += m.SA;
+
+        if (m.winner === m.A) {
+            teams[m.A].G++; teams[m.B].M++; teams[m.A].P += 3;
+        } else {
+            teams[m.B].G++; teams[m.A].M++; teams[m.B].P += 3;
+        }
+    });
+
+    let sHtml = `
+        <tr>
+            <th>Takım</th><th>O</th><th>G</th><th>M</th>
+            <th>AG</th><th>YG</th><th>AV</th><th>Puan</th>
+        </tr>
+    `;
+    let sHtmlW = sHtml;
+
+    Object.keys(teams)
+        .sort((a,b) => teams[b].P - teams[a].P)
+        .forEach(t => {
+            let row = `
+            <tr>
+                <td>${t}</td>
+                <td>${teams[t].O}</td>
+                <td>${teams[t].G}</td>
+                <td>${teams[t].M}</td>
+                <td>${teams[t].AG}</td>
+                <td>${teams[t].YG}</td>
+                <td>${teams[t].AG - teams[t].YG}</td>
+                <td>${teams[t].P}</td>
+            </tr>`;
+            sHtml += row;
+            sHtmlW += row;
+        });
+
+    standingsTable.innerHTML = sHtml;
+    standingsTableWatch.innerHTML = sHtmlW;
+}
+
+updateTables();
+</script>
+
+</body>
+</html>
